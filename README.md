@@ -1,4 +1,8 @@
-# UV Pro Kit
+<p align="center">
+  <img src="docs/assets/uv-pro-logo.png" alt="Pixel-art UV-PRO handheld radio" width="220">
+</p>
+
+<h1 align="center">UV Pro Kit</h1>
 
 Program and control a **BTECH UV-PRO** handheld radio from your Mac over Bluetooth, the way
 CHIRP programs a Baofeng over a cable. Give channels real names, load repeater lists, share one
