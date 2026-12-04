@@ -7,19 +7,11 @@ from pathlib import Path
 
 import typer
 
-from ...core import chirp
-from ...core.channels import ChannelSpec, blank, from_spec, to_spec
+from ...core import chirp, ops
+from ...core.channels import to_spec
 from ...core.errors import UserError
-from ...core.radio import Radio
 from ...core.tones import (
-    BANDWIDTHS,
-    MODES,
-    POWERS,
-    format_offset,
     format_tone,
-    parse_choice,
-    parse_mhz,
-    parse_tone,
 )
 from ..common import (
     DryRunOpt,
@@ -29,9 +21,7 @@ from ..common import (
     emit_json,
     note,
     out,
-    region_arg,
     run_radio,
-    slot_arg,
     table,
     write,
 )
@@ -40,26 +30,6 @@ app = typer.Typer(help="View and edit channels, and import/export CHIRP CSV file
                   no_args_is_help=True)
 
 RegionOpt = typer.Option(None, "--region", "-r", help="Region 1-6 (default: the active one).")
-
-
-async def _read_region(radio: Radio, region: int | None) -> tuple[int, list[dict]]:
-    start = await radio.active_region()
-    r = region_arg(region, start)
-    async with radio.in_region(r):
-        dumps = [c.model_dump(mode="json") for c in await radio.channels()]
-    return r, dumps
-
-
-def _rows(dumps: list[dict], include_empty: bool) -> list[dict]:
-    rows = []
-    for s, d in enumerate(dumps):
-        spec = to_spec(d)
-        if spec is None:
-            if include_empty:
-                rows.append({"slot": s + 1, "empty": True})
-            continue
-        rows.append({"slot": s + 1, **spec.view(), "offset": format_offset(spec.rx, spec.tx)})
-    return rows
 
 
 @app.command("list")
@@ -73,8 +43,8 @@ def list_cmd(
 
     Example: uvpro channels list --region 2
     """
-    r, dumps = run_radio(radio, lambda rd: _read_region(rd, region))
-    rows = _rows(dumps, show_all)
+    r, dumps = run_radio(radio, lambda rd: ops.read_region(rd, region))
+    rows = ops.channel_rows(dumps, show_all)
     if as_json:
         emit_json({"region": r + 1, "channels": rows})
         return
@@ -115,41 +85,8 @@ def set_cmd(
 
     Example: uvpro channels set 3 --name "MOAB RPT" --rx 146.76 --offset -0.6 --tone 100
     """
-    s = slot_arg(slot)
-    if tx is not None and offset is not None:
-        raise UserError("Give --tx or --offset, not both.")
-
-    def build(current):
-        r = region_arg(region, current.active_region)
-        existing = to_spec(current.regions[r][s])
-        if existing is None and rx is None:
-            raise UserError(f"Slot {slot} is empty; give at least --rx to create a channel.")
-        spec = existing or ChannelSpec(name="", rx=0.0, tx=0.0)
-        new_rx = parse_mhz(rx) if rx is not None else spec.rx
-        if tx is not None:
-            new_tx = parse_mhz(tx)
-        elif offset is not None:
-            new_tx = round(new_rx + offset, 6)
-        elif existing is not None:
-            new_tx = round(new_rx + (spec.tx - spec.rx), 6)  # keep the existing offset
-        else:
-            new_tx = new_rx
-        updated = ChannelSpec(
-            name=name if name is not None else spec.name,
-            rx=new_rx,
-            tx=new_tx,
-            tx_tone=parse_tone(tone) if tone is not None else spec.tx_tone,
-            rx_tone=parse_tone(rx_tone) if rx_tone is not None else spec.rx_tone,
-            power=parse_choice(power, POWERS, "power") if power else spec.power,
-            bandwidth=parse_choice(bandwidth, BANDWIDTHS, "bandwidth") if bandwidth
-            else spec.bandwidth,
-            mode=parse_choice(mode, MODES, "mode") if mode else spec.mode,
-            scan=scan if scan is not None else spec.scan,
-            tx_disable=spec.tx_disable,
-        )
-        current.regions[r][s] = from_spec(updated, s, current.regions[r][s])
-        return current
-
+    build = ops.set_channel(slot, region, name=name, rx=rx, tx=tx, offset=offset, tone=tone,
+                            rx_tone=rx_tone, power=power, bandwidth=bandwidth, mode=mode, scan=scan)
     write(radio, build, command=f"channels set {slot}", label=f"set-slot-{slot}", yes=yes,
           dry_run=dry_run, as_json=as_json)
 
@@ -167,13 +104,7 @@ def clear(
 
     Example: uvpro channels clear 12 --region 2
     """
-    s = slot_arg(slot)
-
-    def build(current):
-        r = region_arg(region, current.active_region)
-        current.regions[r][s] = blank(s)
-        return current
-
+    build = ops.clear_channel(slot, region)
     write(radio, build, command=f"channels clear {slot}", label=f"clear-slot-{slot}", yes=yes,
           dry_run=dry_run, as_json=as_json)
 
@@ -200,14 +131,7 @@ def import_cmd(
     if not result.channels:
         raise UserError("No usable channels in that file.")
 
-    def build(current):
-        r = region_arg(region, current.active_region)
-        slots = [blank(i) for i in range(30)]
-        for i, spec in enumerate(result.channels):
-            slots[i] = from_spec(spec, i, current.regions[r][i])
-        current.regions[r] = slots
-        return current
-
+    build = ops.replace_region(result.channels, region)
     write(radio, build, command=f"channels import {file.name}", label="import", yes=yes,
           dry_run=dry_run, as_json=as_json)
 
@@ -225,7 +149,7 @@ def export(
 
     Example: uvpro channels export --region 1 -o home.csv
     """
-    r, dumps = run_radio(radio, lambda rd: _read_region(rd, region))
+    r, dumps = run_radio(radio, lambda rd: ops.read_region(rd, region))
     text = chirp.export_csv([to_spec(d) for d in dumps])
     if output:
         output.write_text(text)

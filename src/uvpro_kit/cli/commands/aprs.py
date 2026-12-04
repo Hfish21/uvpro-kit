@@ -7,7 +7,7 @@ import asyncio
 import typer
 
 from ...core import aprs as aprs_mod
-from ...core import snapshot, store
+from ...core import ops, snapshot, store
 from ..common import (
     DryRunOpt,
     JsonOpt,
@@ -17,9 +17,7 @@ from ..common import (
     emit_json,
     note,
     out,
-    region_arg,
     run_radio,
-    slot_arg,
     write,
 )
 
@@ -75,20 +73,15 @@ def setup(
     Example: uvpro aprs setup --mode standard --interval 300 --message "{callsign} trail"
     """
     identity = store.require_identity()
-    plan = aprs_mod.AprsPlan(
-        mode=mode, frequency=freq, region=None if region is None else region_arg(region, 0),
-        slot=slot_arg(slot), interval=interval, message=message, path=path,
-    )
-    write(radio, lambda cur: aprs_mod.apply_plan(cur, plan, identity),
+    build = ops.aprs_setup(identity, mode=mode, freq=freq, region=region, slot=slot,
+                           interval=interval, message=message, path=path)
+    write(radio, build,
           command=f"aprs setup --mode {mode}", label=f"aprs-{mode}", yes=yes, dry_run=dry_run,
           as_json=as_json)
 
 
 def _toggle(on: bool, radio, yes, dry_run, as_json):
-    def build(cur):
-        cur.beacon["should_share_location"] = on
-        return cur
-
+    build = ops.set_sharing(on)
     word = "on" if on else "off"
     write(radio, build, command=f"aprs {word}", label=f"aprs-{word}", yes=yes, dry_run=dry_run,
           as_json=as_json)
@@ -135,9 +128,6 @@ def path_cmd(
             out.print(f"APRS path: {now or '(none)'}")
         return
 
-    def build(current):
-        current.aprs_path = new_path
-        return current
-
+    build = ops.set_aprs_path(new_path)
     write(radio, build, command=f"aprs path {new_path}", label="aprs-path", yes=yes,
           dry_run=dry_run, as_json=as_json)

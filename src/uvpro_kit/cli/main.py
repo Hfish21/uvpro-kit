@@ -58,6 +58,18 @@ live.register(app)
 app.add_typer(buttons.app, name="buttons")
 
 
+@app.command("mcp")
+def mcp_cmd() -> None:
+    """Run the MCP server (stdio) so Claude or another MCP client can use the radio.
+    You don't run this by hand; your MCP client starts it. See the README.
+
+    Example: uvpro mcp
+    """
+    from ..mcp.server import run as run_mcp
+
+    run_mcp()
+
+
 def run() -> None:
     try:
         app()

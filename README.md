@@ -112,8 +112,9 @@ uvpro profile apply moab.uvpro.yaml
 Their radio gets the same channels, names, tones and group APRS setup, with their own callsign.
 Regions listed in the file are replaced; other regions are left alone.
 
-You can also write a profile by hand. See [docs/profiles.md](docs/profiles.md) and the example
-in [examples/moab.uvpro.yaml](examples/moab.uvpro.yaml). Check one without a radio:
+You can also write a profile by hand. See the [profile reference](src/uvpro_kit/reference/profiles.md) and the
+[example profile](src/uvpro_kit/reference/moab.uvpro.yaml), or print the example with
+`uvpro profile example`. Check one without a radio:
 
 ```bash
 uvpro profile validate moab.uvpro.yaml
@@ -137,7 +138,39 @@ uvpro aprs on
 ```
 
 The radio beacons on the channel it's set to, so the setup selects the beacon channel for you.
+Standard mode uses the two-hop path `WIDE1-1,WIDE2-1`. The radio stores anything past 10
+characters of the path in region 3's name, so while it's set, region 3 can't have a name.
 Messaging isn't supported yet.
+
+## Use it from Claude (MCP)
+
+UV Pro Kit includes an MCP server, so Claude (or any MCP client) can program the radio for
+you: "put these repeaters in region 2 and turn on group tracking". The assistant always shows
+you the exact changes and asks before writing, and a backup is still taken first.
+
+Do the [setup](#set-up-once) above first, then connect your client.
+
+**Claude Code:**
+
+```bash
+claude mcp add uvpro --scope user -- uvpro mcp
+```
+
+**Claude Desktop:** open Settings > Developer > Edit Config, and add this to
+`claude_desktop_config.json` (run `which uvpro` in Terminal to get your path, and replace
+`YOUR-NAME`):
+
+```json
+{
+  "mcpServers": {
+    "uvpro": { "command": "/Users/YOUR-NAME/.local/bin/uvpro", "args": ["mcp"] }
+  }
+}
+```
+
+Restart Claude Desktop. If macOS asks whether Claude may use Bluetooth, allow it.
+
+Other MCP clients: run `uvpro mcp` as a stdio server.
 
 ## Backups and undo
 

@@ -29,6 +29,7 @@ $ uvpro [OPTIONS] COMMAND [ARGS]...
 * `position`: Show the radio's GPS position.
 * `watch`: Print what the radio does as it happens...
 * `volume`: Show or set the speaker volume.
+* `mcp`: Run the MCP server (stdio) so Claude or...
 * `identity`: Your callsign, SSID and APRS symbol...
 * `backup`: Save, list and restore complete copies of...
 * `channels`: View and edit channels, and import/export...
@@ -185,6 +186,23 @@ $ uvpro volume [OPTIONS] [level]
 
 * `--radio <str>`: Radio Bluetooth id (default: from setup).  [env var: UVPRO_RADIO]
 * `--json`: Print machine-readable JSON.
+* `--help`: Show this message and exit.
+
+## `uvpro mcp`
+
+Run the MCP server (stdio) so Claude or another MCP client can use the radio.
+You don't run this by hand; your MCP client starts it. See the README.
+
+Example: uvpro mcp
+
+**Usage**:
+
+```console
+$ uvpro mcp [OPTIONS]
+```
+
+**Options**:
+
 * `--help`: Show this message and exit.
 
 ## `uvpro identity`
@@ -598,6 +616,7 @@ $ uvpro profile [OPTIONS] COMMAND [ARGS]...
 * `export`: Describe the radio's setup as a profile...
 * `validate`: Check a profile without touching the radio.
 * `apply`: Program the radio from a profile.
+* `example`: Print an example profile to start your own...
 
 ### `uvpro profile export`
 
@@ -664,6 +683,24 @@ $ uvpro profile apply [OPTIONS] {file}
 * `--radio <str>`: Radio Bluetooth id (default: from setup).  [env var: UVPRO_RADIO]
 * `-y, --yes`: Write without asking to confirm.
 * `--dry-run`: Show what would change; write nothing.
+* `--json`: Print machine-readable JSON.
+* `--help`: Show this message and exit.
+
+### `uvpro profile example`
+
+Print an example profile to start your own from.
+
+Example: uvpro profile example -o my-trip.uvpro.yaml
+
+**Usage**:
+
+```console
+$ uvpro profile example [OPTIONS]
+```
+
+**Options**:
+
+* `-o, --output <path>`: File to write (default: print).
 * `--json`: Print machine-readable JSON.
 * `--help`: Show this message and exit.
 

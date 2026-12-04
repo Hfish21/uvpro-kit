@@ -21,6 +21,26 @@ from .snapshot import Snapshot
 from .store import Identity
 
 MODES = ("standard", "private", "bss", "off")
+# The radio stores the APRS path in 10 bytes; region 3's name occupies the next 10 bytes of the
+# same memory (verified on firmware 144). A longer path spills into, and is cut short by, that
+# name, so a path over 10 bytes owns region 3's name.
+PATH_BYTES = 10
+SHARED_REGION = 2  # 0-based: region 3
+STANDARD_PATH = "WIDE1-1,WIDE2-1"
+
+
+def path_spill(path: str | None) -> str | None:
+    """What region 3's name must read while `path` is set, or None if the path fits."""
+    if path is None:
+        return None
+    raw = path.encode("utf-8")
+    if len(raw) <= PATH_BYTES:
+        return None
+    return raw[PATH_BYTES : PATH_BYTES + 10].decode("utf-8", "ignore")
+
+
+REGION3_HINT = ("Use a path of 10 characters or fewer (e.g. `uvpro aprs path WIDE1-1`), or "
+                "leave region 3 unnamed.")
 STANDARD_FREQ = 144.390
 MESSAGE_LEN = 18
 DEFAULT_INTERVAL = 300
@@ -100,7 +120,7 @@ def apply_plan(desired: Snapshot, plan: AprsPlan, identity: Identity) -> Snapsho
     if plan.path is not None:
         desired.aprs_path = plan.path
     else:
-        desired.aprs_path = "WIDE1-1,WIDE2-1" if plan.mode == "standard" else ""
+        desired.aprs_path = STANDARD_PATH if plan.mode == "standard" else ""
     return desired
 
 

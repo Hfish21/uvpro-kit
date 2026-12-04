@@ -6,7 +6,7 @@ import asyncio
 
 import typer
 
-from ...core import snapshot, store
+from ...core import ops, snapshot, store
 from ...core.channels import to_spec
 from ..common import (
     DryRunOpt,
@@ -104,15 +104,7 @@ def restore(
 
     Example: uvpro backup restore 20261203-204741-before-trip --dry-run
     """
-    target = snapshot.load(backup_id)
-
-    def build(current):
-        desired = target.copy_deep()
-        if desired.aprs_path is None:
-            desired.aprs_path = current.aprs_path
-        if desired.buttons is None:
-            desired.buttons = current.buttons
-        return desired
+    build = ops.restore(snapshot.load(backup_id))
 
     write(radio, build, command=f"backup restore {backup_id}", label="restore", yes=yes,
           dry_run=dry_run, as_json=as_json)

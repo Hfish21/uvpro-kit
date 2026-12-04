@@ -3,23 +3,14 @@
 from __future__ import annotations
 
 import typer
-from benlink.protocol.command.pf import PFActionType, PFEffectType
 
-from ...core.errors import UserError
+from ...core import ops
 from ..common import DryRunOpt, JsonOpt, RadioOpt, YesOpt, emit_json, out, run_radio, table, write
 
 app = typer.Typer(help="What each button press does on the radio.",
                   no_args_is_help=True)
 
-EFFECTS = [e.name.lower() for e in PFEffectType]
-ACTIONS = [a.name.lower() for a in PFActionType if a.name != "INVALID"]
-
-
-def _effect(name: str) -> str:
-    n = name.strip().lower().replace("-", "_")
-    if n not in EFFECTS:
-        raise UserError(f"Unknown function '{name}'.", "Choices: " + ", ".join(EFFECTS))
-    return n
+EFFECTS, ACTIONS = ops.EFFECTS, ops.ACTIONS
 
 
 @app.command("list")
@@ -51,17 +42,7 @@ def set_cmd(
 
     Example: uvpro buttons set 1 long send_location
     """
-    eff, act = _effect(effect), action.strip().lower()
-
-    def build(current):
-        if current.buttons is None:
-            raise UserError("Couldn't read the button table from this radio.")
-        for b in current.buttons:
-            if b["button"] == button and b["action"] == act:
-                b["effect"] = eff
-                return current
-        raise UserError(f"Button {button} has no '{action}' press slot.",
-                        "See the slots with: uvpro buttons list")
+    build = ops.set_button(button, action, effect)
 
     write(radio, build, command=f"buttons set {button} {action} {effect}", label="buttons",
           yes=yes, dry_run=dry_run, as_json=as_json)

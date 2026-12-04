@@ -23,8 +23,9 @@ def leaf_commands():
     yield from walk(typer.main.get_command(app), [])
 
 
-# `setup` is a guided interactive prompt; there's nothing to emit as JSON.
-INTERACTIVE = {"setup"}
+# `setup` is a guided interactive prompt and `mcp` is the MCP server itself: neither has
+# anything to emit as JSON.
+INTERACTIVE = {"setup", "mcp"}
 
 
 def test_every_command_has_json():
@@ -47,7 +48,8 @@ def test_command_reference_is_current():
 
 def test_validate_offline():
     runner = CliRunner()
-    ok = runner.invoke(app, ["profile", "validate", str(ROOT / "examples" / "moab.uvpro.yaml")])
+    example = ROOT / "src" / "uvpro_kit" / "reference" / "moab.uvpro.yaml"
+    ok = runner.invoke(app, ["profile", "validate", str(example)])
     assert ok.exit_code == 0, ok.output
     bad = runner.invoke(app, ["profile", "validate", "--json", str(ROOT / "tests" / "data" /
                                                                    "chirp-sample.csv")])

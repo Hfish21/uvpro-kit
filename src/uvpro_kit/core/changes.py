@@ -17,6 +17,7 @@ from dataclasses import dataclass, field
 
 from benlink.command import BeaconSettings, Settings
 
+from . import aprs as aprs_mod
 from . import snapshot as snap_mod
 from . import store
 from .channels import is_empty, normalise, to_channel, to_spec
@@ -38,8 +39,13 @@ class Change:
     region: int | None = None
     slot: int | None = None
     field: str | None = None
+    note: str | None = None
 
     def describe(self) -> str:
+        text = self._describe()
+        return f"{text} ({self.note})" if self.note else text
+
+    def _describe(self) -> str:
         if self.kind == "channel":
             where = f"Region {self.region + 1} slot {self.slot + 1}"
             return f"{where}: {_channel_diff(self.old, self.new)}"
@@ -96,6 +102,20 @@ def _norm_channel(dump: dict, slot: int) -> dict:
     d = normalise({**dump, "channel_id": slot})
     d.pop("channel_id", None)
     return d
+
+
+def reconcile(current: Snapshot, desired: Snapshot) -> None:
+    """Apply the radio's path/region-3 memory overlap (see `aprs.path_spill`) to `desired`."""
+    path = desired.aprs_path if desired.aprs_path is not None else current.aprs_path
+    spill = aprs_mod.path_spill(path)
+    if spill is None:
+        return
+    want = desired.region_names[aprs_mod.SHARED_REGION]
+    if want not in ("", spill, current.region_names[aprs_mod.SHARED_REGION]):
+        raise UserError(
+            "Region 3 can't have a name while the APRS path is longer than 10 characters: "
+            "the radio keeps the end of the path in region 3's name.", aprs_mod.REGION3_HINT)
+    desired.region_names[aprs_mod.SHARED_REGION] = spill
 
 
 def diff(current: Snapshot, desired: Snapshot) -> list[Change]:
@@ -179,9 +199,13 @@ async def verify(radio: Radio, desired: Snapshot, changes: list[Change]) -> list
         got = (await radio.beacon()).model_dump(mode="json")
         problems += [f"Beacon {c.field} reads back as {got.get(c.field)!r}"
                      for c in changes if c.kind == "beacon" and got.get(c.field) != c.new]
-    for c in (c for c in changes if c.kind == "region_name"):
-        if (got := await radio.region_name(c.region)) != c.new:
-            problems.append(f"Region {c.region + 1} name reads back as {got!r}")
+    names_to_check = {c.region: c.new for c in changes if c.kind == "region_name"}
+    if any(c.kind == "aprs_path" for c in changes):
+        if (got := await radio.aprs_path()) != desired.aprs_path:
+            problems.append(f"APRS path reads back as {got!r}")
+    for region, want in names_to_check.items():
+        if (got := await radio.region_name(region)) != want:
+            problems.append(f"Region {region + 1} name reads back as {got!r}")
     return problems
 
 
@@ -225,7 +249,12 @@ async def write_session(
     desired = build(current.copy_deep())
     if hasattr(desired, "__await__"):
         desired = await desired  # type: ignore[misc]
+    reconcile(current, desired)
     changes = sorted(diff(current, desired), key=lambda c: KIND_ORDER.index(c.kind))
+    for c in changes:
+        if c.kind == "region_name" and c.region == aprs_mod.SHARED_REGION and \
+                c.new == aprs_mod.path_spill(desired.aprs_path):
+            c.note = "the radio keeps the end of the APRS path there"
     result = SessionResult(changes=changes, dry_run=dry_run)
     if not changes or dry_run:
         return result

@@ -1,11 +1,11 @@
 # Example UV Pro Kit profile. Frequencies and tones are illustrative: check local repeater
-# listings before a trip. Apply with:  uvpro profile apply examples/moab.uvpro.yaml
+# listings before a trip. Apply with:  uvpro profile apply moab.uvpro.yaml
 uvpro_profile: 1
 name: Moab 2027
 description: Trail simplex, two local repeaters, and group APRS on the national frequency.
 
 regions:
-  - region: 3
+  - region: 2
     name: MOAB
     channels:
       - name: TRAIL 1
@@ -37,7 +37,7 @@ settings:
 
 aprs:
   mode: standard
-  region: 3
+  region: 2
   slot: 30
   interval: 300
   message: "{callsign} Moab crew"

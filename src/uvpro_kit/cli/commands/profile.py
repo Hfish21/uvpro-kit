@@ -7,8 +7,8 @@ from pathlib import Path
 
 import typer
 
+from ...core import ops, snapshot, store
 from ...core import profile as prof
-from ...core import snapshot, store
 from ...core.bands import BUILTIN_BANDS
 from ...core.errors import UserError
 from ...core.radio import Radio
@@ -118,7 +118,29 @@ def apply(
             bands = await rd.bands() or BUILTIN_BANDS
         except Exception:
             bands = BUILTIN_BANDS
-        return lambda current: prof.to_desired(current, p, identity, bands)
+        return ops.apply_profile(p, identity, bands)
 
     write(radio, lambda s: s, prepare=prepare, command=f"profile apply {file.name}",
           label=f"apply-{file.stem.split('.')[0]}", yes=yes, dry_run=dry_run, as_json=as_json)
+
+
+@app.command("example")
+def example(
+    output: Path | None = typer.Option(
+        None, "--output", "-o", help="File to write (default: print)."
+    ),
+    as_json: JsonOpt = False,
+) -> None:
+    """Print an example profile to start your own from.
+
+    Example: uvpro profile example -o my-trip.uvpro.yaml
+    """
+    text = prof.example_text()
+    if output:
+        output.write_text(text)
+    if as_json:
+        emit_json({"file": str(output) if output else None, "profile_yaml": text})
+    elif output:
+        out.print(f"Wrote {output}")
+    else:
+        print(text, end="")

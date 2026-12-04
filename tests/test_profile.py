@@ -7,7 +7,7 @@ from uvpro_kit.core.changes import diff
 from uvpro_kit.core.errors import UserError
 from uvpro_kit.core.store import Identity
 
-EXAMPLE = Path(__file__).parents[1] / "examples" / "moab.uvpro.yaml"
+EXAMPLE = Path(__file__).parents[1] / "src" / "uvpro_kit" / "reference" / "moab.uvpro.yaml"
 ME = Identity(callsign="KD9ABC", ssid=7)
 FRIEND = Identity(callsign="N0XYZ", ssid=9, symbol="/j")
 
@@ -65,13 +65,13 @@ def test_unknown_key_and_newer_schema(tmp_path):
 
 def test_apply_fills_identity_and_replaces_region(snap):
     desired = prof.to_desired(snap, prof.load(EXAMPLE), FRIEND)
-    names = [d["name"] for d in desired.regions[2] if d["rx_freq"]]
+    names = [d["name"] for d in desired.regions[1] if d["rx_freq"]]
     assert names[:5] == ["TRAIL 1", "TRAIL 2", "TRAIL 3", "MOAB RPT", "LASAL RPT"]
-    assert desired.region_names[2] == "MOAB"
+    assert desired.region_names[1] == "MOAB"
     assert desired.beacon["aprs_callsign"] == "N0XYZ" and desired.beacon["aprs_ssid"] == 9
     assert desired.beacon["beacon_message"] == "N0XYZ Moab crew"
     assert desired.aprs_path == "WIDE1-1,WIDE2-1"
-    assert desired.active_region == 2 and desired.settings["channel_a"] == 29
+    assert desired.active_region == 1 and desired.settings["channel_a"] == 29
     assert desired.regions[0] == snap.regions[0]  # unlisted region untouched
 
 
@@ -83,16 +83,33 @@ def test_apply_twice_is_no_change(snap):
 
 def test_export_round_trip(snap, tmp_path):
     once = prof.to_desired(snap, prof.load(EXAMPLE), ME)
-    exported = prof.export(once, ME, regions=[3])
+    exported = prof.export(once, ME, regions=[2])
     text = prof.dump_yaml(exported)
     assert "KD9ABC" not in text and "{callsign}" in text
     reloaded = prof.load(write(tmp_path, text))
     assert prof.problems(reloaded, ME) == []
     again = prof.to_desired(once, reloaded, ME)
     assert diff(once, again) == []
-    assert prof.export(again, ME, regions=[3]) == exported
+    assert prof.export(again, ME, regions=[2]) == exported
 
 
 def test_needs_identity(snap):
     with pytest.raises(UserError, match="callsign"):
         prof.to_desired(snap, prof.load(EXAMPLE), None)
+
+
+def test_long_path_reserves_region_3(tmp_path, snap):
+    from uvpro_kit.core.changes import diff, reconcile
+
+    named = write(tmp_path, "uvpro_profile: 1\nregions:\n  - region: 3\n    name: CAMP\n"
+                            "aprs:\n  mode: standard\n  region: 1\n")
+    assert any("region 3 can't be named" in e for e in prof.problems(prof.load(named), ME))
+    want = snap.copy_deep()
+    want.aprs_path = "WIDE1-1,WIDE2-1"
+    reconcile(snap, want)
+    assert want.region_names[2] == "DE2-1"
+    assert {c.kind for c in diff(snap, want)} == {"region_name", "aprs_path"}
+    bad = snap.copy_deep()
+    bad.aprs_path, bad.region_names[2] = "WIDE1-1,WIDE2-1", "CAMP"
+    with pytest.raises(UserError, match="Region 3"):
+        reconcile(snap, bad)

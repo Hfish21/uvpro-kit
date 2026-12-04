@@ -26,7 +26,10 @@ src/uvpro_kit/
     aprs.py        position-sharing presets
     channels.py    friendly channel view <-> benlink channel dumps
     tones.py, bands.py, settings_catalog.py, store.py, errors.py
+    ops.py         what each command does, shared by the CLI and the MCP server
   cli/           Typer commands. Formatting and prompts only; logic lives in core/.
+  mcp/server.py  MCP tools (FastMCP, stdio). Thin wrappers over core/ops.py.
+  reference/     profile format doc and example (shipped in the package, served over MCP)
 tests/           pure-logic tests, no radio
 docs/commands.md generated, never edit by hand
 ```
@@ -50,9 +53,22 @@ docs/commands.md generated, never edit by hand
 
 1. Put any radio operation in `core/radio.py`, and any state it owns in `Snapshot` plus `diff`
    and `apply` in `core/changes.py`.
-2. Add the command in the matching `cli/commands/*.py` with `JsonOpt` (and `RadioOpt`, `YesOpt`,
-   `DryRunOpt` if it writes) and an `Example:` line.
-3. Add a test for any pure logic. Regenerate `docs/commands.md`.
+2. Put what the command does in `core/ops.py`: a `build(current) -> desired` function for a
+   write, or an async read helper.
+3. Add the CLI command in the matching `cli/commands/*.py` with `JsonOpt` (and `RadioOpt`,
+   `YesOpt`, `DryRunOpt` if it writes) and an `Example:` line.
+4. Add the MCP tool in `mcp/server.py`. Writes take `confirm: bool = False` and go through
+   `_write`. Add the CLI-to-tool pair to `CLI_TO_TOOL` in `tests/test_mcp.py`; the test fails
+   until you do.
+5. Add a test for any pure logic. Regenerate `docs/commands.md`.
+
+## MCP behaviour
+
+- Configuration writes preview by default; `confirm=true` writes. The preview's snapshot is
+  reused by a confirming call within 3 minutes, so the confirmed write skips the 20 to 45
+  second read.
+- Live controls (volume, FM, region switch) act immediately, as in the CLI.
+- One lock serializes radio access; the radio takes one Bluetooth connection at a time.
 
 ## Protocol notes
 
@@ -78,6 +94,10 @@ Radio quirks the code works around:
   tried, so it isn't offered.
 - **Region switching resets the selected channel.** The change engine switches region before
   writing settings.
+- **A long APRS path overwrites region 3's name.** Writing a path over 10 bytes copies the
+  extra bytes into region 3's name (`WIDE1-1,WIDE2-1` leaves it as "DE2-1"). The path itself
+  is stored in full. The change engine rewrites region 3's name after any long path, and
+  verify checks both.
 - **Erased-flash bytes in empty slots.** Never-written slots can hold `FF FF` at a 32-byte
   stride, and other junk such as non-zero padding bits. benlink can't parse them, and a parse
   failure inside the Bluetooth callback drops the reply. `transport` cleans channel replies

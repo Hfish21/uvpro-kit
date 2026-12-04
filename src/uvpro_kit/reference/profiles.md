@@ -1,7 +1,7 @@
 # Profile files
 
 A profile (`something.uvpro.yaml`) describes some or all of a radio's setup so it can be shared.
-The full example is [examples/moab.uvpro.yaml](../examples/moab.uvpro.yaml).
+The full example is [moab.uvpro.yaml](moab.uvpro.yaml); print it with `uvpro profile example`.
 
 ```bash
 uvpro profile export -o mine.uvpro.yaml   # from your radio
@@ -62,7 +62,7 @@ Unknown keys are errors, so a typo never passes silently.
 | `region`, `slot` | active region, slot 30 | Where the beacon channel goes. |
 | `interval` | 300 | Seconds between beacons, a multiple of 10. |
 | `message` | empty | Beacon comment, up to 18 characters. |
-| `path` | `WIDE1-1,WIDE2-1` for standard, none otherwise | Digipeater path. |
+| `path` | `WIDE1-1,WIDE2-1` for standard, none otherwise | Digipeater path. Over 10 characters, it takes over region 3's name, so region 3 can't be named. |
 
 ## Your callsign
 

@@ -1,4 +1,4 @@
-"""Shareable radio profiles (`*.uvpro.yaml`). Format: docs/profiles.md."""
+"""Shareable radio profiles (`*.uvpro.yaml`). Format: uvpro_kit/reference/profiles.md."""
 
 from __future__ import annotations
 
@@ -80,22 +80,38 @@ def _loc(parts: tuple) -> str:
     return out
 
 
+REFERENCE = Path(__file__).parents[1] / "reference"
+
+
+def reference_doc() -> str:
+    return (REFERENCE / "profiles.md").read_text()
+
+
+def example_text() -> str:
+    return (REFERENCE / "moab.uvpro.yaml").read_text()
+
+
 def load(path: str | Path) -> Profile:
     p = Path(path).expanduser()
     if not p.exists():
         raise UserError(f"No such file: {p}")
+    return loads(p.read_text(), p.name)
+
+
+def loads(text: str, label: str = "profile") -> Profile:
+    """Parse and schema-check a profile given as YAML text."""
     try:
-        data = yaml.safe_load(p.read_text())
+        data = yaml.safe_load(text)
     except yaml.YAMLError as e:
-        raise UserError(f"{p.name} is not valid YAML: {e}") from None
+        raise UserError(f"{label} is not valid YAML: {e}") from None
     if not isinstance(data, dict):
-        raise UserError(f"{p.name} is not a uvpro profile (expected a mapping at the top).")
+        raise UserError(f"{label} is not a uvpro profile (expected a mapping at the top).")
     version = data.get("uvpro_profile")
     if not isinstance(version, int):
-        raise UserError(f"{p.name}: missing `uvpro_profile: {SCHEMA_VERSION}` at the top.")
+        raise UserError(f"{label}: missing `uvpro_profile: {SCHEMA_VERSION}` at the top.")
     if version > SCHEMA_VERSION:
         raise UserError(
-            f"{p.name} uses profile format {version}; this uvpro-kit reads up to {SCHEMA_VERSION}.",
+            f"{label} uses profile format {version}; this uvpro-kit reads up to {SCHEMA_VERSION}.",
             "Update with: uv tool upgrade uvpro-kit",
         )
     try:
@@ -103,7 +119,7 @@ def load(path: str | Path) -> Profile:
     except ValidationError as e:
         problems = [f"{_loc(err['loc'])}: {err['msg']}" for err in e.errors()]
         listing = "\n  ".join(problems)
-        raise UserError(f"{p.name} has {len(problems)} problem(s):\n  {listing}") from None
+        raise UserError(f"{label} has {len(problems)} problem(s):\n  {listing}") from None
 
 
 def _spec(ch: ChannelIn, identity: Identity) -> ChannelSpec:
@@ -178,6 +194,15 @@ def problems(profile: Profile, identity: Identity | None = None,
             settings_catalog.parse_value(name, value)
         except UserError as e:
             errs.append(f"settings.{name}: {e.message}")
+    if profile.aprs and profile.aprs.mode != "off":
+        a = profile.aprs
+        path = a.path if a.path is not None else (
+            aprs_mod.STANDARD_PATH if a.mode == "standard" else "")
+        if aprs_mod.path_spill(path) is not None:
+            for ri, region in enumerate(profile.regions):
+                if region.region == aprs_mod.SHARED_REGION + 1 and region.name:
+                    errs.append(f"regions[{ri}].name: region 3 can't be named while the APRS path "
+                                f"({path}) is longer than 10 characters. {aprs_mod.REGION3_HINT}")
     if profile.aprs:
         a = profile.aprs
         errs += [f"aprs: {m}" for m in aprs_mod.check(_aprs_plan(a), bands)]
@@ -273,8 +298,10 @@ def export(snap: Snapshot, identity: Identity | None, regions: list[int] | None 
                 ch["rx_only"] = True
             chans.append(ch)
             expected = s + 1
-        region_list.append({"region": r + 1, "name": _unfill(snap.region_names[r], identity),
-                            "channels": chans})
+        name = snap.region_names[r]
+        if r == aprs_mod.SHARED_REGION and name == aprs_mod.path_spill(snap.aprs_path):
+            name = ""  # not a real name: the end of the APRS path lives here
+        region_list.append({"region": r + 1, "name": _unfill(name, identity), "channels": chans})
     if region_list:
         out["regions"] = region_list
     out["settings"] = {

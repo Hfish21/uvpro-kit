@@ -4,9 +4,8 @@ from __future__ import annotations
 
 import typer
 
-from ...core import store
-from ...core.channels import NAME_LEN, is_empty
-from ...core.errors import UserError
+from ...core import ops, store
+from ...core.channels import is_empty
 from ...core.radio import Radio
 from ..common import (
     DryRunOpt,
@@ -95,13 +94,7 @@ def rename(
 
     Example: uvpro region rename 2 MOAB
     """
-    r = region_arg(region, 0)
-    if len(name.encode("utf-8")) > NAME_LEN:
-        raise UserError(f"Region names are at most {NAME_LEN} characters.")
-
-    def build(current):
-        current.region_names[r] = name
-        return current
+    build = ops.rename_region(region, name)
 
     write(radio, build, command=f"region rename {region} {name}", label=f"rename-region-{region}",
           yes=yes, dry_run=dry_run, as_json=as_json)

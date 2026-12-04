@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import typer
 
+from ...core import ops
 from ...core import settings_catalog as cat
 from ...core.errors import UserError
 from ...core.radio import Radio
@@ -67,11 +68,9 @@ def set_cmd(
         if "=" not in pair:
             raise UserError(f"'{pair}' should look like name=value.")
         name, raw = pair.split("=", 1)
-        updates[name.strip()] = cat.parse_value(name.strip(), raw.strip())
+        updates[name.strip()] = raw.strip()
 
-    def build(current):
-        current.settings.update(updates)
-        return current
+    build = ops.set_settings(updates)
 
     write(radio, build, command="settings set " + " ".join(pairs), label="settings", yes=yes,
           dry_run=dry_run, as_json=as_json)
