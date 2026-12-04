@@ -14,15 +14,16 @@ from collections.abc import Awaitable, Callable
 from dataclasses import dataclass
 from typing import TypeVar
 
-from benlink.command import CommandConnection, UnknownProtocolMessage  # noqa: E402
-from bleak import BleakScanner  # noqa: E402
-from bleak.exc import (  # noqa: E402
+from benlink.command import CommandConnection, UnknownProtocolMessage
+from benlink.protocol.command.message import Message
+from bleak import BleakScanner
+from bleak.exc import (
     BleakBluetoothNotAvailableError,
     BleakDeviceNotFoundError,
     BleakError,
 )
 
-from .errors import RadioError  # noqa: E402
+from .errors import RadioError
 
 RADIO_NAME = "UV-PRO"
 BASIC_GROUP = 2
@@ -49,6 +50,53 @@ class _QuietStderr:
 
 if not isinstance(sys.stderr, _QuietStderr):
     sys.stderr = _QuietStderr(sys.stderr)
+
+
+# ---- reply sanitising -------------------------------------------------------------------
+#
+# benlink parses every incoming frame inside the Bluetooth callback. If parsing raises, the
+# reply is dropped and the caller just times out. Two things on real radios break parsing:
+# never-written channel slots that hold erased-flash bytes (`FF FF` at a 32-byte stride, seen
+# on firmware 144), and stray non-UTF-8 bytes in names. Channel replies are cleaned before
+# benlink sees them, and any other parse failure is remembered so the timeout can say why.
+
+READ_RF_CH_REPLY = bytes([0x00, 0x02, 0x80, 0x0D])
+RF_CH_LEN = 25  # channel record inside a READ_RF_CH reply, after the status byte
+NAME_OFFSET = 15
+last_parse_error: str | None = None
+
+
+def sanitize_channel_reply(data: bytes) -> bytes:
+    """Blank a corrupt channel record (keeping its id) and drop undecodable name bytes."""
+    if not data.startswith(READ_RF_CH_REPLY) or len(data) < 5 + RF_CH_LEN or data[4] != 0:
+        return data
+    rec = bytearray(data[5 : 5 + RF_CH_LEN])
+    tx_mod, rx_mod = rec[1] >> 6, rec[5] >> 6
+    if tx_mod == 3 or rx_mod == 3 or b"\xff\xff" in rec[1:NAME_OFFSET]:
+        rec[1:] = bytes(RF_CH_LEN - 1)
+    else:
+        field = bytes(rec[NAME_OFFSET:])
+        try:
+            field.decode("utf-8")  # benlink decodes all 10 bytes, padding included
+        except UnicodeDecodeError:
+            name = field.split(b"\0")[0].decode("utf-8", "ignore").encode("utf-8")
+            rec[NAME_OFFSET:] = name.ljust(RF_CH_LEN - NAME_OFFSET, b"\0")
+    return data[:5] + bytes(rec) + data[5 + RF_CH_LEN :]
+
+
+_original_from_bytes = Message.from_bytes.__func__
+
+
+def _tolerant_from_bytes(cls, data, *args, **kwargs):
+    global last_parse_error
+    try:
+        return _original_from_bytes(cls, sanitize_channel_reply(bytes(data)), *args, **kwargs)
+    except Exception as e:
+        last_parse_error = f"{type(e).__name__}: {e}"[:200]
+        raise
+
+
+Message.from_bytes = classmethod(_tolerant_from_bytes)
 
 
 @dataclass
@@ -121,6 +169,11 @@ def translate(exc: BaseException) -> RadioError:
     if isinstance(exc, BleakError) and "disconnected" in text.lower():
         return _not_paired()
     if isinstance(exc, (TimeoutError, asyncio.TimeoutError)):
+        if last_parse_error:
+            return RadioError(
+                f"The radio sent a reply this tool couldn't read ({last_parse_error}).",
+                "Please report this with `uvpro --version` and the command you ran.",
+            )
         return RadioError("The radio stopped answering.", "Move closer and try again.")
     if isinstance(exc, ValueError) and "failed:" in text:
         return RadioError(f"The radio refused the command ({text}).")

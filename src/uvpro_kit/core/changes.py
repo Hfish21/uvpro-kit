@@ -25,7 +25,9 @@ from .radio import Button, Radio
 from .snapshot import Snapshot
 from .tones import format_offset, format_tone
 
-KIND_ORDER = ("region_name", "channel", "settings", "beacon", "aprs_path", "buttons", "active")
+# The active region is switched before settings are written: switching region resets the
+# selected channel (`channel_a`), verified on firmware 144.
+KIND_ORDER = ("region_name", "channel", "active", "settings", "beacon", "aprs_path", "buttons")
 
 
 @dataclass
@@ -79,6 +81,8 @@ def _summary(dump: dict) -> str:
 
 
 def _channel_diff(old: dict, new: dict) -> str:
+    if is_empty(old) and is_empty(new):
+        return "reset empty slot"
     if is_empty(old):
         return f"add {_summary(new)}"
     if is_empty(new):
@@ -135,6 +139,9 @@ async def apply(radio: Radio, desired: Snapshot, changes: list[Change], done: li
                     await radio.set_channel(to_channel({**c.new, "channel_id": c.slot}))
                     done.append(c.describe())
 
+    for c in (c for c in changes if c.kind == "active"):
+        await radio.use_region(c.new)
+        done.append(c.describe())
     if any(c.kind == "settings" for c in changes):
         await radio.set_settings(Settings.model_validate(desired.settings))
         done.extend(c.describe() for c in changes if c.kind == "settings")
@@ -146,9 +153,6 @@ async def apply(radio: Radio, desired: Snapshot, changes: list[Change], done: li
         done.append(c.describe())
     for c in (c for c in changes if c.kind == "buttons"):
         await radio.set_buttons([Button(**b) for b in c.new])
-        done.append(c.describe())
-    for c in (c for c in changes if c.kind == "active"):
-        await radio.use_region(c.new)
         done.append(c.describe())
 
 

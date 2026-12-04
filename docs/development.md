@@ -62,21 +62,28 @@ predates firmware 0.9.2. Commands benlink has no message bodies for are sent as 
 `core/radio.py`. Their layouts come from HTCommander's
 [protocol reference](https://github.com/Ylianst/HTCommander/blob/main/docs/blogs/radio-command-protocol.md).
 
-Things verified on a real radio (firmware 144):
+Verified on a real radio (firmware 144):
 
-- read and write channels, settings and beacon
-- region switching and region names
-- full backup in about 30 seconds
-- standalone APRS beaconing with nothing connected
+- every command except `setup`, which is interactive (its parts were run separately)
+- channels, settings, beacon, region names, APRS path, volume, FM, button table
+- full backup in 20 to 45 seconds; restore matches the backup in every field
+- APRS beaconing with nothing connected, every 60 s on the beacon slot
 
-Not yet exercised on hardware:
+Radio quirks the code works around:
 
-- APRS path
-- volume
-- FM radio
-- programmable buttons
-- frequency ranges
-- a fixed beacon channel (`auto_share_loc_ch` set to a number)
+- **Intermittent advertising.** A scan can take up to about 11 s to see the radio, so it
+  listens for up to 15.
+- **FM.** A tune is ignored while FM is off. A seek gets no reply, so the code polls status.
+- **Remote button press.** `DO_PROG_FUNC` is refused (`INVALID_PARAMETER`) for every effect
+  tried, so it isn't offered.
+- **Region switching resets the selected channel.** The change engine switches region before
+  writing settings.
+- **Erased-flash bytes in empty slots.** Never-written slots can hold `FF FF` at a 32-byte
+  stride, plus occasional junk records. benlink can't parse them, and a parse failure inside the
+  Bluetooth callback drops the reply. `transport.sanitize_channel_reply` reads them as empty.
+
+Not yet exercised: a fixed beacon channel (`auto_share_loc_ch` set to a number), and whether
+beacons reach aprs.fi.
 
 The two macOS pairing steps are the most common failure. `core/transport.translate` maps each
 symptom to its fix.
