@@ -1,0 +1,24 @@
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+dist/
+build/
+*.egg-info/
+
+# Radio dumps / backups — may contain your callsign, location, APRS settings
+backups/
+*.dump.json
+
+# OS
+.DS_Store
+
+# Local agent tooling and design-process notes (kept on disk, not shipped)
+.claude/
+.specify/
+specs/
+CLAUDE.md
+HANDOFF.md

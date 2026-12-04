@@ -1,0 +1,20 @@
+[project]
+name = "uvpro-kit"
+version = "0.1.0"
+description = "CLI for programming and controlling the BTECH UV-PRO (Benshi protocol) over Bluetooth."
+readme = "README.md"
+authors = [
+    { name = "Hfish21", email = "22604275+Hfish21@users.noreply.github.com" }
+]
+requires-python = ">=3.14"
+dependencies = [
+    # PyPI 0.1.1 (2025-02) predates the firmware 0.9.2 settings/BSS struct fixes; pin main.
+    "benlink @ git+https://github.com/khusmann/benlink@c4b9d22112402ea193d376f412bc028d1778fdb4",
+]
+
+[project.scripts]
+uvpro = "uvpro_kit:main"
+
+[build-system]
+requires = ["uv_build>=0.13.1,<0.14.0"]
+build-backend = "uv_build"
