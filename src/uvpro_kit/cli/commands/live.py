@@ -37,7 +37,7 @@ def position_cmd(radio: RadioOpt = None, as_json: JsonOpt = False) -> None:
         return
     out.print(f"{pos.latitude:.5f}, {pos.longitude:.5f}"
               + (f"  altitude {pos.altitude} m" if pos.altitude is not None else "")
-              + f"  ({pos.time:%H:%M:%S})")
+              + f"  ({pos.time.astimezone():%H:%M:%S})")
 
 
 def watch_cmd(radio: RadioOpt = None, as_json: JsonOpt = False) -> None:

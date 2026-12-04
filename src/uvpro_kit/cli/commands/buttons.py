@@ -1,16 +1,14 @@
-"""buttons list|set|press"""
+"""buttons list|set"""
 
 from __future__ import annotations
 
 import typer
 from benlink.protocol.command.pf import PFActionType, PFEffectType
 
-from ...core import store
 from ...core.errors import UserError
-from ...core.radio import Radio
 from ..common import DryRunOpt, JsonOpt, RadioOpt, YesOpt, emit_json, out, run_radio, table, write
 
-app = typer.Typer(help="What each button press does, and pressing functions remotely.",
+app = typer.Typer(help="What each button press does on the radio.",
                   no_args_is_help=True)
 
 EFFECTS = [e.name.lower() for e in PFEffectType]
@@ -67,23 +65,3 @@ def set_cmd(
 
     write(radio, build, command=f"buttons set {button} {action} {effect}", label="buttons",
           yes=yes, dry_run=dry_run, as_json=as_json)
-
-
-@app.command("press")
-def press(effect: str = typer.Argument(..., help="Function to run, e.g. toggle_ab_ch."),
-          radio: RadioOpt = None, as_json: JsonOpt = False) -> None:
-    """Run a button function remotely, as if you'd pressed the button.
-
-    Example: uvpro buttons press send_location
-    """
-    eff = _effect(effect)
-
-    async def go(rd: Radio):
-        await rd.press(eff)
-
-    run_radio(radio, go)
-    store.append_log(f"buttons press {eff}", None, "ok", [f"Pressed {eff}"])
-    if as_json:
-        emit_json({"pressed": eff})
-    else:
-        out.print(f"Pressed {eff}.")

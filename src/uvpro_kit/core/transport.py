@@ -58,17 +58,28 @@ class FoundRadio:
     rssi: int
 
 
-async def scan(timeout: float = 8.0) -> list[FoundRadio]:
+async def scan(timeout: float = 15.0, settle: float = 2.0) -> list[FoundRadio]:
+    """Find UV-PROs. The radio advertises intermittently, so keep listening up to `timeout`,
+    stopping `settle` seconds after the first one appears (to catch any others nearby)."""
+    radios: dict[str, FoundRadio] = {}
+    first = asyncio.Event()
+
+    def seen(dev, adv) -> None:
+        name = dev.name or adv.local_name or ""
+        if RADIO_NAME in name:
+            radios[dev.address] = FoundRadio(dev.address, name, adv.rssi)
+            first.set()
+
     try:
-        found = await BleakScanner.discover(timeout=timeout, return_adv=True)
+        async with BleakScanner(detection_callback=seen):
+            try:
+                await asyncio.wait_for(first.wait(), timeout=timeout)
+                await asyncio.sleep(settle)
+            except TimeoutError:
+                pass
     except BleakBluetoothNotAvailableError as e:
         raise _bluetooth_off() from e
-    radios = [
-        FoundRadio(dev.address, dev.name or adv.local_name or "", adv.rssi)
-        for dev, adv in found.values()
-        if RADIO_NAME in (dev.name or adv.local_name or "")
-    ]
-    return sorted(radios, key=lambda r: -r.rssi)
+    return sorted(radios.values(), key=lambda r: -r.rssi)
 
 
 def _bluetooth_off() -> RadioError:

@@ -17,7 +17,9 @@ from .transport import Link
 SET_VOLUME, GET_VOLUME = 23, 22
 FM_GET_STATUS, FM_SET_MODE, FM_SEEK_UP, FM_SEEK_DOWN, FM_SET_FREQ = 24, 25, 26, 27, 28
 READ_FREQ_RANGE = 39
-GET_PF, SET_PF, DO_PROG_FUNC = 55, 56, 66
+GET_PF, SET_PF = 55, 56
+# DO_PROG_FUNC (66) is refused by firmware 144 with INVALID_PARAMETER for every effect tried,
+# so remote button presses are not offered.
 WRITE_REGION_NAME, SET_REGION, READ_REGION_NAME = 59, 60, 73
 SET_APRS_PATH, GET_APRS_PATH = 71, 72
 
@@ -161,10 +163,23 @@ class Radio:
         await self.link.request_raw(FM_SET_MODE, bytes([2 if on else 0]))
 
     async def fm_tune(self, mhz: float) -> None:
+        # The radio ignores a tune while the receiver is off (verified), so switch it on first.
+        if not (await self.fm_status()).on:
+            await self.fm_power(True)
+            await asyncio.sleep(0.5)
         await self.link.request_raw(FM_SET_FREQ, round(mhz * 100).to_bytes(2, "big"))
 
-    async def fm_seek(self, up: bool) -> None:
-        await self.link.request_raw(FM_SEEK_UP if up else FM_SEEK_DOWN)
+    async def fm_seek(self, up: bool, timeout: float = 15.0) -> FmStatus:
+        """Seek to the next station. The radio sends no reply to a seek (verified), so send it
+        and poll until it stops seeking."""
+        await self.link.send_raw(FM_SEEK_UP if up else FM_SEEK_DOWN)
+        deadline = asyncio.get_running_loop().time() + timeout
+        await asyncio.sleep(1.0)
+        st = await self.fm_status()
+        while st.seeking and asyncio.get_running_loop().time() < deadline:
+            await asyncio.sleep(0.5)
+            st = await self.fm_status()
+        return st
 
     # ---- programmable buttons -----------------------------------------------
 
@@ -178,8 +193,6 @@ class Radio:
         await self.link.request_raw(SET_PF, payload)
         await asyncio.sleep(0.8)  # the radio commits PF writes asynchronously
 
-    async def press(self, effect: str) -> None:
-        await self.link.request_raw(DO_PROG_FUNC, bytes([PFEffectType[effect.upper()].value]))
 
 
 def _button(pf: PF) -> Button:

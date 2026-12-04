@@ -49,7 +49,11 @@ class Change:
         if self.kind == "aprs_path":
             return f"APRS path: {self.old!r} -> {self.new!r}"
         if self.kind == "buttons":
-            return "Button assignments updated"
+            before = {(b["button"], b["action"]): b["effect"] for b in self.old or []}
+            moved = [f"button {b['button']} {b['action']}: {before.get((b['button'], b['action']))}"
+                     f" -> {b['effect']}" for b in self.new
+                     if before.get((b["button"], b["action"])) != b["effect"]]
+            return "Buttons: " + ("; ".join(moved) or "reordered")
         if self.kind == "active":
             return f"Active region: {self.old + 1} -> {self.new + 1}"
         return f"{self.kind}: {self.old!r} -> {self.new!r}"

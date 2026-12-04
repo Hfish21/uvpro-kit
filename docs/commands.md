@@ -37,7 +37,7 @@ $ uvpro [OPTIONS] COMMAND [ARGS]...
 * `settings`: Radio settings by plain name: squelch,...
 * `aprs`: Share your position with your group over...
 * `fm`: The built-in FM broadcast receiver.
-* `buttons`: What each button press does, and pressing...
+* `buttons`: What each button press does on the radio.
 
 ## `uvpro setup`
 
@@ -1005,7 +1005,7 @@ $ uvpro fm seek [OPTIONS] [direction]
 
 ## `uvpro buttons`
 
-What each button press does, and pressing functions remotely.
+What each button press does on the radio.
 
 **Usage**:
 
@@ -1021,7 +1021,6 @@ $ uvpro buttons [OPTIONS] COMMAND [ARGS]...
 
 * `list`: Show which function each button press runs.
 * `set`: Change what a button press does.
-* `press`: Run a button function remotely, as if...
 
 ### `uvpro buttons list`
 
@@ -1064,27 +1063,5 @@ $ uvpro buttons set [OPTIONS] {button} {action} {effect}
 * `--radio <str>`: Radio Bluetooth id (default: from setup).  [env var: UVPRO_RADIO]
 * `-y, --yes`: Write without asking to confirm.
 * `--dry-run`: Show what would change; write nothing.
-* `--json`: Print machine-readable JSON.
-* `--help`: Show this message and exit.
-
-### `uvpro buttons press`
-
-Run a button function remotely, as if you'd pressed the button.
-
-Example: uvpro buttons press send_location
-
-**Usage**:
-
-```console
-$ uvpro buttons press [OPTIONS] {effect}
-```
-
-**Arguments**:
-
-* `effect <str>`: Function to run, e.g. toggle_ab_ch.  [required]
-
-**Options**:
-
-* `--radio <str>`: Radio Bluetooth id (default: from setup).  [env var: UVPRO_RADIO]
 * `--json`: Print machine-readable JSON.
 * `--help`: Show this message and exit.

@@ -37,7 +37,7 @@ docs/commands.md generated, never edit by hand
   desired state, diffs, previews, backs up, writes only what differs, verifies, and logs. A new
   command that changes radio config writes a `build(current) -> desired` function and calls
   `cli.common.write`. Don't call radio setters directly from a command. The exceptions are live
-  controls with no stored state: volume, FM, button press, region switch.
+  controls with no stored state: volume, FM, region switch.
 - **Every command takes `--json`** and has `Example: uvpro ...` in its help. Tests enforce both.
 - **Regenerate the command reference** after changing any command's help:
   `uv run python -m uvpro_kit.cli.docs`. A test fails if it's stale.

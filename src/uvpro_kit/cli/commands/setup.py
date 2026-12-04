@@ -23,7 +23,7 @@ def register(app: typer.Typer) -> None:
     app.add_typer(identity_app, name="identity")
 
 
-def _find(timeout: float = 8.0):
+def _find(timeout: float = 15.0):
     note("Looking for UV-PRO radios nearby...")
     return asyncio.run(scan(timeout))
 
