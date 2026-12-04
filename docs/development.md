@@ -87,10 +87,11 @@ Radio quirks the code works around:
 
 Not yet exercised: a fixed beacon channel (`auto_share_loc_ch` set to a number).
 
-APRS-IS check: indoors at a desk, three beacons with the path set never reached APRS-IS. A
-listener on `rotate.aprs2.net:14580` (receive-only login, filter `b/<CALL>*`) received
-nearby stations, both direct and digipeated, in the same window. So the cause is range, not
-the packet. aprs.fi blocks automated fetches, so use APRS-IS to check from a script.
+APRS end to end: a beacon configured by `aprs setup --mode standard` (path
+`WIDE1-1,WIDE2-1`) appeared on aprs.fi. Before the path was set, none did. Indoors at a desk,
+reception is patchy: about 1 in 25 beacons got through, and none in a later 3-beacon window
+watched live on APRS-IS (`rotate.aprs2.net:14580`, receive-only login, filter `b/<CALL>*`).
+aprs.fi blocks automated fetches, so check from a script through APRS-IS.
 
 The two macOS pairing steps are the most common failure. `core/transport.translate` maps each
 symptom to its fix.
