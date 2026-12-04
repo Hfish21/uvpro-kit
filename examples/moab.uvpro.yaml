@@ -1,0 +1,43 @@
+# Example UV Pro Kit profile. Frequencies and tones are illustrative: check local repeater
+# listings before a trip. Apply with:  uvpro profile apply examples/moab.uvpro.yaml
+uvpro_profile: 1
+name: Moab 2027
+description: Trail simplex, two local repeaters, and group APRS on the national frequency.
+
+regions:
+  - region: 3
+    name: MOAB
+    channels:
+      - name: TRAIL 1
+        rx: 146.520
+      - name: TRAIL 2
+        rx: 146.550
+      - name: TRAIL 3
+        rx: 446.000
+      - name: MOAB RPT
+        rx: 146.760
+        offset: -0.6
+        tone: 85.4
+        scan: true
+      - name: LASAL RPT
+        rx: 449.875
+        offset: -5.0
+        tone: 88.5
+        scan: true
+      - slot: 20
+        name: NOAA WX1
+        rx: 162.400
+        bandwidth: narrow
+        rx_only: true          # weather broadcast: listen only
+
+settings:
+  squelch_level: 3
+  imperial_unit: true
+  power_saving_mode: true
+
+aprs:
+  mode: standard
+  region: 3
+  slot: 30
+  interval: 300
+  message: "{callsign} Moab crew"
