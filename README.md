@@ -21,6 +21,8 @@ You need a ham license to transmit with any of this.
   it's set up; you don't need a phone or laptop in the field.
 - Change settings by name (squelch, VOX, power saving and so on), back up and restore, control
   volume and the FM receiver, remap buttons.
+- Let **Claude** (or any MCP client) do all of this for you in plain English. It shows you the
+  changes and asks before writing anything. See [Use it from Claude](#use-it-from-claude-mcp).
 
 ## Install (once)
 

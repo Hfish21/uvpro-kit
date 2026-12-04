@@ -81,6 +81,7 @@ predates firmware 0.9.2. Commands benlink has no message bodies for are sent as 
 Verified on a real radio (firmware 144):
 
 - every command except `setup`, which is interactive (its parts were run separately)
+- the MCP server over a real stdio client: status, regions, preview, confirmed write, clear
 - channels, settings, beacon, region names, APRS path, volume, FM, button table
 - full backup in 20 to 45 seconds; restore matches the backup in every field
 - APRS beaconing with nothing connected, every 60 s on the beacon slot
