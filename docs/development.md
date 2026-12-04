@@ -79,11 +79,18 @@ Radio quirks the code works around:
 - **Region switching resets the selected channel.** The change engine switches region before
   writing settings.
 - **Erased-flash bytes in empty slots.** Never-written slots can hold `FF FF` at a 32-byte
-  stride, plus occasional junk records. benlink can't parse them, and a parse failure inside the
-  Bluetooth callback drops the reply. `transport.sanitize_channel_reply` reads them as empty.
+  stride, and other junk such as non-zero padding bits. benlink can't parse them, and a parse
+  failure inside the Bluetooth callback drops the reply. `transport` cleans channel replies
+  first and reads any record benlink still can't parse as an empty slot. Junk that does parse
+  (for example a 269 MHz no-name channel) shows up as a channel until a restore or apply
+  clears it.
 
-Not yet exercised: a fixed beacon channel (`auto_share_loc_ch` set to a number), and whether
-beacons reach aprs.fi.
+Not yet exercised: a fixed beacon channel (`auto_share_loc_ch` set to a number).
+
+APRS-IS check: indoors at a desk, three beacons with the path set never reached APRS-IS. A
+listener on `rotate.aprs2.net:14580` (receive-only login, filter `b/<CALL>*`) received
+nearby stations, both direct and digipeated, in the same window. So the cause is range, not
+the packet. aprs.fi blocks automated fetches, so use APRS-IS to check from a script.
 
 The two macOS pairing steps are the most common failure. `core/transport.translate` maps each
 symptom to its fix.

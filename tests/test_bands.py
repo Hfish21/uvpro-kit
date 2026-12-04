@@ -29,3 +29,14 @@ def test_sanitize_channel_reply():
 
     padded_junk = good[:15] + bytes(8) + b"\xff\xff"
     assert sanitize_channel_reply(head + padded_junk)[5 + 15 :] == bytes(10)
+
+
+def test_unparseable_channel_reads_as_empty():
+    from benlink.protocol.command.message import Message
+
+    import uvpro_kit.core.transport  # noqa: F401  (installs the tolerant parser)
+
+    head = bytes([0x00, 0x02, 0x80, 0x0D, 0x00])
+    junk = bytes([0x05]) + bytes(12) + bytes([0x04]) + bytes(11)  # padding bits set
+    msg = Message.from_bytes(head + junk)
+    assert msg.body.rf_ch.rx_freq == 0 and msg.body.rf_ch.channel_id == 5

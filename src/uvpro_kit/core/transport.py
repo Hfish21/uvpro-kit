@@ -87,11 +87,21 @@ def sanitize_channel_reply(data: bytes) -> bytes:
 _original_from_bytes = Message.from_bytes.__func__
 
 
+def blank_channel_reply(data: bytes) -> bytes:
+    """The same reply with its channel record emptied (id kept)."""
+    return data[:6] + bytes(RF_CH_LEN - 1) + data[5 + RF_CH_LEN :]
+
+
 def _tolerant_from_bytes(cls, data, *args, **kwargs):
     global last_parse_error
+    data = sanitize_channel_reply(bytes(data))
     try:
-        return _original_from_bytes(cls, sanitize_channel_reply(bytes(data)), *args, **kwargs)
+        return _original_from_bytes(cls, data, *args, **kwargs)
     except Exception as e:
+        # Empty slots can hold other junk too (non-zero padding bits, seen on firmware 144).
+        # A channel record benlink can't parse is read as an empty slot.
+        if data.startswith(READ_RF_CH_REPLY) and len(data) >= 5 + RF_CH_LEN:
+            return _original_from_bytes(cls, blank_channel_reply(data), *args, **kwargs)
         last_parse_error = f"{type(e).__name__}: {e}"[:200]
         raise
 
