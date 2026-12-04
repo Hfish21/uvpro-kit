@@ -62,6 +62,10 @@ def setup(
     message: str = typer.Option("", help="Beacon comment, up to 18 characters. {callsign} works."),
     path: str | None = typer.Option(None, help="Digipeater path (default: WIDE1-1,WIDE2-1 for "
                                                "standard, none otherwise)."),
+    sharing: bool = typer.Option(
+        True, "--sharing/--no-sharing",
+        help="Start beaconing now, or only set it up for `uvpro aprs on`.",
+    ),
     radio: RadioOpt = None,
     yes: YesOpt = False,
     dry_run: DryRunOpt = False,
@@ -74,7 +78,7 @@ def setup(
     """
     identity = store.require_identity()
     build = ops.aprs_setup(identity, mode=mode, freq=freq, region=region, slot=slot,
-                           interval=interval, message=message, path=path)
+                           interval=interval, message=message, path=path, enabled=sharing)
     write(radio, build,
           command=f"aprs setup --mode {mode}", label=f"aprs-{mode}", yes=yes, dry_run=dry_run,
           as_json=as_json)
@@ -90,7 +94,8 @@ def _toggle(on: bool, radio, yes, dry_run, as_json):
 @app.command("on")
 def on(radio: RadioOpt = None, yes: YesOpt = False, dry_run: DryRunOpt = False,
        as_json: JsonOpt = False) -> None:
-    """Start beaconing position (uses the setup from `uvpro aprs setup`).
+    """Start beaconing position. Switches to the APRS channel (beacons go out on the selected
+    channel), preferring the one in the region you're on.
 
     Example: uvpro aprs on
     """

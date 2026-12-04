@@ -431,15 +431,15 @@ async def aprs_status() -> dict:
 @_safe
 async def aprs_setup(mode: str, freq: float | None = None, region: int | None = None,
                      slot: int = 30, interval: int = aprs_mod.DEFAULT_INTERVAL,
-                     message: str = "", path: str | None = None,
+                     message: str = "", path: str | None = None, sharing: bool = True,
                      confirm: bool = False) -> dict:
     """Set up position beaconing. mode: standard (144.390, public on aprs.fi), private (a
     simplex freq, radio-to-radio) or bss (Benshi radios only). Puts the beacon channel in
     region/slot and selects it. interval in seconds (multiple of 10). message up to 18
-    characters; {callsign} allowed."""
+    characters; {callsign} allowed. sharing=false sets it all up without beaconing yet."""
     identity = store.require_identity()
     build = ops.aprs_setup(identity, mode=mode, freq=freq, region=region, slot=slot,
-                           interval=interval, message=message, path=path)
+                           interval=interval, message=message, path=path, enabled=sharing)
     return await _write(build, command=f"aprs setup --mode {mode}", label=f"aprs-{mode}",
                         confirm=confirm)
 

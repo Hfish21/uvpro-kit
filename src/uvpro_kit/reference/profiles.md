@@ -62,6 +62,7 @@ Unknown keys are errors, so a typo never passes silently.
 | `region`, `slot` | active region, slot 30 | Where the beacon channel goes. |
 | `interval` | 300 | Seconds between beacons, a multiple of 10. |
 | `message` | empty | Beacon comment, up to 18 characters. |
+| `enabled` | `true` | `false` sets everything up but doesn't beacon until `uvpro aprs on`. |
 | `path` | `WIDE1-1,WIDE2-1` for standard, none otherwise | Digipeater path. Over 10 characters, it takes over region 3's name, so region 3 can't be named. |
 
 ## Your callsign

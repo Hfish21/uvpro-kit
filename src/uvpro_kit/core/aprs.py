@@ -57,6 +57,7 @@ class AprsPlan:
     message: str = ""
     path: str | None = None
     channel_name: str | None = None
+    enabled: bool = True  # False: set everything up but don't beacon (or select the channel)
 
 
 def fill(text: str, identity: Identity) -> str:
@@ -110,18 +111,38 @@ def apply_plan(desired: Snapshot, plan: AprsPlan, identity: Identity) -> Snapsho
         aprs_callsign=identity.callsign,
         aprs_ssid=identity.ssid,
         aprs_symbol=identity.symbol,
-        should_share_location=True,
+        should_share_location=plan.enabled,
         location_share_interval=plan.interval,
         beacon_message=message,
     )
-    desired.settings["channel_a"] = plan.slot
     desired.settings["auto_share_loc_ch"] = "current"
-    desired.active_region = region
+    if plan.enabled:
+        # Beacons go out on the current channel, so select the beacon channel.
+        desired.settings["channel_a"] = plan.slot
+        desired.active_region = region
     if plan.path is not None:
         desired.aprs_path = plan.path
     else:
         desired.aprs_path = STANDARD_PATH if plan.mode == "standard" else ""
     return desired
+
+
+def beacon_channel(snap: Snapshot) -> tuple[int, int] | None:
+    """(region, slot) of the position-sharing channel, 0-based, or None if not set up."""
+    b = snap.beacon
+    if not b.get("aprs_callsign"):
+        return None
+    if b.get("should_share_location"):
+        slot = snap.settings.get("channel_a", 0)
+        if snap.regions[snap.active_region][slot].get("rx_freq"):
+            return snap.active_region, slot
+    # The active region's APRS channel first, so `aprs on` doesn't change region.
+    order = [snap.active_region] + [r for r in range(len(snap.regions)) if r != snap.active_region]
+    for r in order:
+        for s, d in enumerate(snap.regions[r]):
+            if d.get("name") in ("APRS", "BSS") and d.get("rx_freq"):
+                return r, s
+    return None
 
 
 def describe(snap: Snapshot) -> dict:

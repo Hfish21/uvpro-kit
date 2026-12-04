@@ -202,10 +202,10 @@ def set_settings(updates: dict[str, object]) -> Build:
 def aprs_setup(identity: Identity, *, mode: str, freq: float | None = None,
                region: int | None = None, slot: int = 30,
                interval: int = aprs_mod.DEFAULT_INTERVAL, message: str = "",
-               path: str | None = None) -> Build:
+               path: str | None = None, enabled: bool = True) -> Build:
     plan = aprs_mod.AprsPlan(
         mode=mode, frequency=freq, region=None if region is None else region_index(region, 0),
-        slot=slot_index(slot), interval=interval, message=message, path=path,
+        slot=slot_index(slot), interval=interval, message=message, path=path, enabled=enabled,
     )
     if errors := aprs_mod.check(plan):
         raise UserError("APRS settings are invalid: " + "; ".join(errors))
@@ -214,6 +214,13 @@ def aprs_setup(identity: Identity, *, mode: str, freq: float | None = None,
 
 def set_sharing(on: bool) -> Build:
     def build(current: Snapshot) -> Snapshot:
+        if on:
+            found = aprs_mod.beacon_channel(current)
+            if found is None:
+                raise UserError("Position sharing isn't set up yet.",
+                                "Run: uvpro aprs setup --mode standard")
+            # Beacons go out on the selected channel, so select the APRS one.
+            current.active_region, current.settings["channel_a"] = found
         current.beacon["should_share_location"] = on
         return current
 

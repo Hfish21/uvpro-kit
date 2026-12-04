@@ -58,6 +58,7 @@ class AprsIn(_Strict):
     interval: int = aprs_mod.DEFAULT_INTERVAL
     message: str = ""
     path: str | None = None
+    enabled: bool = True
 
 
 class Profile(_Strict):
@@ -224,6 +225,7 @@ def _aprs_plan(a: AprsIn) -> aprs_mod.AprsPlan:
         mode=a.mode, frequency=a.frequency,
         region=None if a.region is None else a.region - 1,
         slot=a.slot - 1, interval=a.interval, message=a.message, path=a.path,
+        enabled=a.enabled,
     )
 
 
@@ -309,19 +311,22 @@ def export(snap: Snapshot, identity: Identity | None, regions: list[int] | None 
         if k in settings_catalog.CATALOG and settings_catalog.CATALOG[k].shared
     }
     b = snap.beacon
-    if b.get("should_share_location"):
-        slot = snap.settings.get("channel_a", 0)
-        freq = snap.regions[snap.active_region][slot].get("rx_freq")
+    found = aprs_mod.beacon_channel(snap)
+    if found:
+        region, slot = found
+        freq = snap.regions[region][slot].get("rx_freq")
         mode = "bss" if b.get("packet_format") == "BSS" else (
             "standard" if freq and abs(freq - aprs_mod.STANDARD_FREQ) < 1e-6 else "private")
         aprs: dict[str, Any] = {"mode": mode}
         if mode != "standard":
             aprs["frequency"] = freq
-        aprs.update(region=snap.active_region + 1, slot=slot + 1,
+        aprs.update(region=region + 1, slot=slot + 1,
                     interval=b.get("location_share_interval", aprs_mod.DEFAULT_INTERVAL),
                     message=_unfill(b.get("beacon_message", ""), identity))
         if snap.aprs_path is not None:
             aprs["path"] = snap.aprs_path
+        if not b.get("should_share_location"):
+            aprs["enabled"] = False
         out["aprs"] = aprs
     return out
 

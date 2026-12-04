@@ -806,7 +806,7 @@ $ uvpro aprs [OPTIONS] COMMAND [ARGS]...
 
 * `show`: Show how position sharing is set up right...
 * `setup`: Set the radio up to beacon your position.
-* `on`: Start beaconing position (uses the setup...
+* `on`: Start beaconing position.
 * `off`: Stop beaconing position.
 * `path`: Show or set the APRS digipeater path.
 
@@ -850,6 +850,7 @@ $ uvpro aprs setup [OPTIONS]
 * `--interval <int>`: Seconds between beacons (multiple of 10).  [default: 300]
 * `--message <str>`: Beacon comment, up to 18 characters. {callsign} works.
 * `--path <str>`: Digipeater path (default: WIDE1-1,WIDE2-1 for standard, none otherwise).
+* `--sharing / --no-sharing`: Start beaconing now, or only set it up for `uvpro aprs on`.  [default: sharing]
 * `--radio <str>`: Radio Bluetooth id (default: from setup).  [env var: UVPRO_RADIO]
 * `-y, --yes`: Write without asking to confirm.
 * `--dry-run`: Show what would change; write nothing.
@@ -858,7 +859,8 @@ $ uvpro aprs setup [OPTIONS]
 
 ### `uvpro aprs on`
 
-Start beaconing position (uses the setup from `uvpro aprs setup`).
+Start beaconing position. Switches to the APRS channel (beacons go out on the selected
+channel), preferring the one in the region you're on.
 
 Example: uvpro aprs on
 

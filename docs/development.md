@@ -99,6 +99,9 @@ Radio quirks the code works around:
   extra bytes into region 3's name (`WIDE1-1,WIDE2-1` leaves it as "DE2-1"). The path itself
   is stored in full. The change engine rewrites region 3's name after any long path, and
   verify checks both.
+- **Writes to the region the radio is showing can be dropped or corrupted.** Applying a profile
+  left region 2 (the active one) with garbage from slot 5 on, and erased-flash junk every 5th
+  slot. Every channel write is now read straight back and retried, up to 3 times.
 - **Erased-flash bytes in empty slots.** Never-written slots can hold `FF FF` at a 32-byte
   stride, and other junk such as non-zero padding bits. benlink can't parse them, and a parse
   failure inside the Bluetooth callback drops the reply. `transport` cleans channel replies

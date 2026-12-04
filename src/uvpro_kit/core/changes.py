@@ -12,6 +12,7 @@
 
 from __future__ import annotations
 
+import asyncio
 from collections.abc import Awaitable, Callable
 from dataclasses import dataclass, field
 
@@ -142,6 +143,22 @@ def diff(current: Snapshot, desired: Snapshot) -> list[Change]:
     return out
 
 
+WRITE_ATTEMPTS = 3
+
+
+async def _write_channel(radio: Radio, c: Change) -> None:
+    """Write one channel and read it straight back, retrying if it didn't stick. Firmware 144
+    sometimes drops or corrupts writes to the region it's showing (seen 2026-12-04)."""
+    want = _norm_channel(c.new, c.slot)
+    for attempt in range(WRITE_ATTEMPTS):
+        await radio.set_channel(to_channel({**c.new, "channel_id": c.slot}))
+        got = (await radio.channel(c.slot)).model_dump(mode="json")
+        if _norm_channel(got, c.slot) == want:
+            return
+        await asyncio.sleep(0.5 * (attempt + 1))
+    # Leave it to verify() to report; carry on with the other channels.
+
+
 async def apply(radio: Radio, desired: Snapshot, changes: list[Change], done: list[str]) -> None:
     """Write `changes` to the radio, appending each completed description to `done`."""
     for c in (c for c in changes if c.kind == "region_name"):
@@ -156,7 +173,7 @@ async def apply(radio: Radio, desired: Snapshot, changes: list[Change], done: li
             for region, items in by_region.items():
                 await radio.use_region(region)
                 for c in items:
-                    await radio.set_channel(to_channel({**c.new, "channel_id": c.slot}))
+                    await _write_channel(radio, c)
                     done.append(c.describe())
 
     for c in (c for c in changes if c.kind == "active"):

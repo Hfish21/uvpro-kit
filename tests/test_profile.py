@@ -113,3 +113,25 @@ def test_long_path_reserves_region_3(tmp_path, snap):
     bad.aprs_path, bad.region_names[2] = "WIDE1-1,WIDE2-1", "CAMP"
     with pytest.raises(UserError, match="Region 3"):
         reconcile(snap, bad)
+
+
+def test_aprs_configured_but_off(tmp_path, snap):
+    p = write(tmp_path, "uvpro_profile: 1\naprs:\n  mode: standard\n  region: 1\n"
+                        "  enabled: false\n")
+    desired = prof.to_desired(snap, prof.load(p), ME)
+    assert desired.beacon["should_share_location"] is False
+    assert desired.beacon["aprs_callsign"] == "KD9ABC"
+    assert desired.regions[0][29]["rx_freq"] == 144.39
+    assert desired.active_region == snap.active_region  # not switched to the beacon channel
+    assert prof.export(desired, ME, regions=[1])["aprs"]["enabled"] is False
+
+
+def test_aprs_on_selects_the_beacon_channel(tmp_path, snap):
+    from uvpro_kit.core import ops
+
+    p = write(tmp_path, "uvpro_profile: 1\naprs:\n  mode: standard\n  region: 2\n"
+                        "  enabled: false\n")
+    off = prof.to_desired(snap, prof.load(p), ME)
+    on = ops.set_sharing(True)(off.copy_deep())
+    assert on.beacon["should_share_location"] is True
+    assert (on.active_region, on.settings["channel_a"]) == (1, 29)
