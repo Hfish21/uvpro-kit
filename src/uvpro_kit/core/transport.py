@@ -10,12 +10,9 @@ from __future__ import annotations
 
 import asyncio
 import sys
-import warnings
 from collections.abc import Awaitable, Callable
 from dataclasses import dataclass
 from typing import TypeVar
-
-warnings.filterwarnings("ignore", category=SyntaxWarning)
 
 from benlink.command import CommandConnection, UnknownProtocolMessage  # noqa: E402
 from bleak import BleakScanner  # noqa: E402

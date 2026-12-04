@@ -168,7 +168,8 @@ before showing you the changes.
 
 ## All commands
 
-Every command has `--help` with an example, and `--json` for scripts. The full list is in
+Every command has `--help` with an example, and `--json` for scripts. Exit codes: 0 ok,
+1 bad input, 2 wrong arguments, 3 radio or Bluetooth problem, 4 write interrupted. The full list is in
 [docs/commands.md](docs/commands.md).
 
 ## Contributing
