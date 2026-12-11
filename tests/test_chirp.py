@@ -51,3 +51,9 @@ def test_spec_survives_benlink_dump():
     for spec in chirp.import_csv(SAMPLE).channels:
         dump = to_channel(from_spec(spec, 3)).model_dump(mode="json")
         assert to_spec(dump).view() == spec.view()
+
+
+def test_export_power_is_watts():
+    text = chirp.export_csv(chirp.import_csv(SAMPLE).channels)
+    powers = {line.split(",")[15] for line in text.splitlines()[1:]}
+    assert powers <= {"5.0W", "2.0W", "1.0W"}

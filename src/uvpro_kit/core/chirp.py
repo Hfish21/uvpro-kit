@@ -19,6 +19,8 @@ HEADER = [
 ]
 SLOTS = 30
 SPLIT_THRESHOLD_MHZ = 70.0
+# CHIRP's CSV wants power in watts and maps it to the nearest level the target radio has.
+WATTS = {"high": "5.0W", "medium": "2.0W", "low": "1.0W"}
 
 
 @dataclass
@@ -202,7 +204,7 @@ def export_csv(slots: list[ChannelSpec | None]) -> str:
             "Duplex": duplex, "Offset": f"{offset:.6f}",
             **_tone_columns(spec.tx_tone, spec.rx_tone),
             "Mode": mode, "TStep": "5.00", "Skip": "" if spec.scan else "S",
-            "Power": spec.power.capitalize(), "Comment": "", "URCALL": "", "RPT1CALL": "",
+            "Power": WATTS[spec.power], "Comment": "", "URCALL": "", "RPT1CALL": "",
             "RPT2CALL": "", "DVCODE": "",
         })
     return out.getvalue()
